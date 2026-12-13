@@ -1,11 +1,12 @@
-// Emberfall Tactics — hand-in program (Node 22, standard library only).
+// Emberfall Tactics v2 — hand-in program (Node 22, standard library only).
 // The game is the static site under game/ beside this file: plain HTML, CSS
 // and ES modules, no build step, no network. This program copies game/ and
 // screenshots/ into the output directory (/output in the grader,
 // MAKEFUN_OUTPUT_DIR locally) and writes dossier.json there with the
 // vendored make.fun library, so the judge reads exactly what was built:
 // a four-map turn-based tactics campaign — five hero classes with abilities,
-// terrain cover, attack forecasts with reasons, counterattacks, utility AI.
+// Guard stance, Support bonds, a threat-zone overlay, terrain cover,
+// versus forecasts with reasons, counterattacks and utility-scored AI.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
