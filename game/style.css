@@ -1,0 +1,101 @@
+/* Emberfall Tactics — layout, panels, overlays. Board art is canvas. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: radial-gradient(1200px 700px at 30% -10%, #3a2418 0%, #191009 55%, #0d0805 100%);
+  color: #f3e7d3; font-family: Georgia, "Times New Roman", serif;
+  min-height: 100vh; overflow-x: hidden;
+}
+#app { width: 1280px; margin: 0 auto; padding: 8px 12px; }
+#topbar { display: flex; align-items: center; gap: 18px; height: 50px; }
+#brand { font-size: 27px; font-weight: bold; letter-spacing: 2px; color: #ffb45e; white-space: nowrap; }
+#brand span { color: #f3e7d3; }
+#brand-mark { color: #ff7a3c; }
+#objective-box { flex: 1; border-left: 2px solid #6b4423; padding-left: 16px; }
+#map-name { font-size: 19px; font-weight: bold; color: #ffd9a0; }
+#objective { font-size: 14.5px; color: #d8bd93; font-style: italic; }
+#turn-box { text-align: right; }
+#phase-banner {
+  font-size: 20px; font-weight: bold; letter-spacing: 2px; color: #0d0805;
+  background: linear-gradient(90deg, #ffd166, #ff9a3c); padding: 3px 16px; border-radius: 4px;
+}
+#phase-banner.enemy { background: linear-gradient(90deg, #e5484d, #8e2434); color: #ffe9e9; }
+#turn-count { font-size: 13.5px; color: #c9a877; margin-top: 2px; }
+
+#turn-strip { display: flex; gap: 6px; align-items: center; height: 34px; overflow: hidden; }
+#turn-strip .strip-label { font-size: 12px; letter-spacing: 2px; color: #a9825a; margin-right: 2px; }
+.chip {
+  display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 5px; border-radius: 20px;
+  background: #2a1a0e; border: 1.5px solid #5a3a1e; font-size: 13px; white-space: nowrap;
+}
+.chip .dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #0d0805; }
+.chip.player { border-color: #4d7fb8; } .chip.enemy { border-color: #b84d4d; }
+.chip.done { opacity: .38; } .chip.active { background: #4a2c12; border-color: #ffb45e; color: #ffe2b0; }
+
+#stage { display: flex; gap: 12px; }
+#board-wrap { position: relative; width: 840px; height: 630px; flex: none; }
+#board {
+  width: 840px; height: 630px; border-radius: 8px; cursor: pointer;
+  box-shadow: 0 0 0 3px #6b4423, 0 14px 44px rgba(0,0,0,.65);
+}
+#banner {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; pointer-events: none; text-shadow: 0 3px 14px #000;
+}
+#banner-title { font-size: 58px; font-weight: bold; letter-spacing: 6px; color: #ffd166; }
+#banner.enemy #banner-title { color: #ff8a8a; }
+#banner-sub { font-size: 20px; font-style: italic; color: #ffe9c9; }
+.hidden { display: none !important; }
+
+#overlay {
+  position: absolute; inset: 0; background: rgba(13,7,3,.66); border-radius: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 34px 60px; z-index: 5;
+}
+#overlay h1 { font-size: 56px; letter-spacing: 4px; color: #ffb45e; text-shadow: 0 4px 18px #000; }
+#overlay h2 { font-size: 34px; color: #ffd166; margin-bottom: 8px; }
+#overlay p { font-size: 17.5px; line-height: 1.45; color: #efdcbc; max-width: 640px; }
+#overlay .menu { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; justify-content: center; }
+#overlay .cols { display: flex; gap: 26px; text-align: left; margin-top: 14px; }
+#overlay .cols div { font-size: 15px; line-height: 1.55; color: #e8d3ac; }
+#overlay b { color: #ffd166; }
+
+#side { width: 392px; height: 630px; display: flex; flex-direction: column; gap: 7px; }
+#unit-card, #forecast, #log-box {
+  background: linear-gradient(180deg, #2c1b0e, #211307); border: 1.5px solid #6b4423;
+  border-radius: 8px; padding: 8px 12px;
+}
+#unit-card .u-head { display: flex; align-items: center; gap: 10px; }
+#unit-card .u-swatch { width: 34px; height: 34px; border-radius: 8px; border: 2px solid #0d0805; flex: none; }
+#unit-card .u-name { font-size: 21px; font-weight: bold; }
+#unit-card .u-class { font-size: 13.5px; color: #d8bd93; font-style: italic; }
+.hpbar { height: 13px; background: #140b04; border: 1px solid #6b4423; border-radius: 7px; overflow: hidden; margin: 7px 0 5px; }
+.hpbar i { display: block; height: 100%; background: linear-gradient(90deg, #7ec850, #b7e26b); }
+.hpbar.low i { background: linear-gradient(90deg, #e5484d, #ff9a3c); }
+#unit-card .u-stats { display: flex; gap: 14px; font-size: 14.5px; color: #efdcbc; flex-wrap: wrap; }
+#unit-card .u-stats b { color: #ffd166; }
+#unit-card .u-desc { font-size: 13.5px; color: #c9a877; margin-top: 5px; line-height: 1.4; }
+.pips { letter-spacing: 3px; color: #ffd166; }
+
+#forecast { border-color: #b84d4d; background: linear-gradient(180deg, #33140f, #220d08); }
+#forecast .f-title { font-size: 16px; font-weight: bold; color: #ffb0a0; margin-bottom: 4px; }
+#forecast .f-row { display: flex; justify-content: space-between; font-size: 15px; line-height: 1.5; }
+#forecast .f-why { font-size: 13px; color: #d8a58a; font-style: italic; margin-top: 3px; line-height: 1.4; }
+
+#actions { display: flex; flex-direction: column; gap: 7px; }
+button {
+  font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+  background: linear-gradient(180deg, #4a2c12, #38200c); color: #ffe2b0;
+  border: 1.5px solid #8a5a2b; border-radius: 7px; padding: 9px 14px; text-align: left;
+}
+button:hover:not(:disabled) { background: linear-gradient(180deg, #5d3716, #452810); border-color: #ffb45e; }
+button:disabled { opacity: .42; cursor: default; }
+button.primary { background: linear-gradient(180deg, #ff9a3c, #d96f1e); color: #2a1404; border-color: #ffd166; }
+button.armed { background: linear-gradient(180deg, #b83a3a, #8e2434); color: #ffe9e9; border-color: #ff8a8a; }
+button small { display: block; font-weight: normal; font-size: 12.5px; opacity: .85; }
+#controls-row { display: flex; gap: 7px; }
+#controls-row button { flex: 1; text-align: center; font-size: 14.5px; padding: 9px 4px; }
+#log-box { flex: 1; min-height: 58px; overflow: hidden; }
+#log-title { font-size: 12px; letter-spacing: 2px; color: #a9825a; margin-bottom: 4px; }
+#log { font-size: 14px; line-height: 1.5; color: #e8d3ac; }
+#log .good { color: #b7e26b; } #log .bad { color: #ff9a8a; } #log .sys { color: #ffd166; }
+#hint { font-size: 12.5px; color: #a9825a; text-align: center; line-height: 1.4; }
