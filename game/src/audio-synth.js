@@ -1,6 +1,6 @@
-// audio-synth.js — WebAudio-synthesised sound for Emberfall Tactics: sword
-// swishes, bow shots, fireballs, heals, phase horns and a quiet ember-wind
-// pad. No audio files; everything is oscillators and filtered noise.
+// audio-synth.js — WebAudio-synthesised sound for Emberfall Tactics v2:
+// sword swishes, bow shots, fireballs, heals, a Guard clank, phase horns
+// and victory/defeat stings. No audio files; oscillators + filtered noise.
 
 let ctx = null, enabled = true;
 export function setSoundEnabled(on) { enabled = on; }
@@ -29,9 +29,10 @@ function noise(dur, filterFreq, gain = 0.14, delay = 0) {
   if (!enabled) return;
   try {
     const a = ac(), t = a.currentTime + delay;
-    const buf = a.createBuffer(1, a.sampleRate * dur, a.sampleRate);
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    for (let i = 0; i < data.length; i++)
+      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
     const src = a.createBufferSource(); src.buffer = buf;
     const f = a.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = filterFreq;
     const g = a.createGain(); g.gain.value = gain;
@@ -46,14 +47,18 @@ export const sfx = {
   bow: () => { noise(0.1, 1800, 0.1); tone(880, 0.16, "sine", 0.05, 440); },
   fire: () => { noise(0.45, 420, 0.2); tone(120, 0.4, "sawtooth", 0.06, 55); },
   heal: () => { tone(523, 0.22, "sine", 0.08); tone(784, 0.3, "sine", 0.08, null, 0.12); },
+  guard: () => { tone(220, 0.18, "square", 0.07, 160); noise(0.1, 1200, 0.08); },
   miss: () => noise(0.12, 3200, 0.07),
   hurt: () => tone(140, 0.16, "square", 0.09, 80),
   death: () => { tone(320, 0.5, "triangle", 0.1, 60); noise(0.4, 300, 0.1); },
   crit: () => { tone(1180, 0.2, "square", 0.08, 1560); noise(0.2, 3000, 0.14); },
   horn: (enemy) => {
     const base = enemy ? 196 : 262;
-    tone(base, 0.5, "sawtooth", 0.05); tone(base * 1.5, 0.5, "sawtooth", 0.04, null, 0.05);
+    tone(base, 0.5, "sawtooth", 0.05);
+    tone(base * 1.5, 0.5, "sawtooth", 0.04, null, 0.05);
   },
-  victory: () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.42, "triangle", 0.1, null, i * 0.16)),
-  defeat: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.5, "triangle", 0.1, null, i * 0.2)),
+  victory: () => [392, 523, 659, 784].forEach((f, i) =>
+    tone(f, 0.42, "triangle", 0.1, null, i * 0.16)),
+  defeat: () => [392, 330, 262, 196].forEach((f, i) =>
+    tone(f, 0.5, "triangle", 0.1, null, i * 0.2)),
 };
