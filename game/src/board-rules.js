@@ -1,6 +1,8 @@
-// board-rules.js — the tactics maths: movement reach (Dijkstra over terrain
-// costs), line of sight, attack forecasts with reasons, and damage rolls.
-// Pure functions over the game state; main.js owns the state machine.
+// board-rules.js — the tactics maths (v2): Dijkstra movement over terrain
+// costs, line of sight, attack forecasts with named reasons, damage rolls,
+// Guard/Support modifiers and the enemy threat zone. Pure functions over
+// game state; main.js owns the state machine and never re-derives a number
+// the forecast did not show first.
 
 import { CLASSES, TERRAIN } from "./classes-and-enemies.js";
 import { MAP_W, MAP_H, terrainAt } from "./maps-and-campaign.js";
@@ -8,6 +10,8 @@ import { MAP_W, MAP_H, terrainAt } from "./maps-and-campaign.js";
 export const key = (x, y) => x + "," + y;
 export const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const inBounds = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;
+export const alive = (state, team) =>
+  state.units.filter(u => u.hp > 0 && (!team || u.team === team));
 
 export function unitAt(state, x, y) {
   return state.units.find(u => u.hp > 0 && u.x === x && u.y === y) || null;
@@ -18,9 +22,9 @@ export function movePoints(unit) {
   return unit.slowed ? Math.max(1, base - 2) : base;
 }
 
-// Dijkstra reach: map of "x,y" -> {cost, from} for every tile the unit can
-// end on. Allies may be passed through, enemies block, nobody may end on an
-// occupied tile. Wraiths fly: every tile costs 1 and water/walls are open.
+// Dijkstra reach: "x,y" -> {cost, from}. Allies may be passed through,
+// enemies block, nobody ends on an occupied tile. Wraiths fly: flat cost 1
+// and water/walls are open to them.
 export function reachableTiles(state, unit, extraPoints = 0, throughEnemies = false) {
   const cls = CLASSES[unit.cls];
   const budget = movePoints(unit) + extraPoints;
@@ -34,7 +38,7 @@ export function reachableTiles(state, unit, extraPoints = 0, throughEnemies = fa
       const nx = x + dx, ny = y + dy;
       if (!inBounds(nx, ny)) continue;
       const terr = TERRAIN[terrainAt(state.map, nx, ny)];
-      let step = cls.flying ? 1 : terr.cost;
+      const step = cls.flying ? 1 : terr.cost;
       if (step >= 99 && !cls.flying) continue;
       const occ = unitAt(state, nx, ny);
       if (occ && occ.team !== unit.team && !throughEnemies) continue;
@@ -47,7 +51,6 @@ export function reachableTiles(state, unit, extraPoints = 0, throughEnemies = fa
       }
     }
   }
-  // Cannot end on an occupied tile (own start tile stays, cost 0).
   for (const [k] of [...best]) {
     const [x, y] = k.split(",").map(Number);
     const occ = unitAt(state, x, y);
@@ -59,11 +62,15 @@ export function reachableTiles(state, unit, extraPoints = 0, throughEnemies = fa
 export function pathTo(reach, x, y) {
   const path = [];
   let k = key(x, y);
-  while (k) { const [px, py] = k.split(",").map(Number); path.unshift({ x: px, y: py }); k = reach.get(k)?.from; }
+  while (k) {
+    const [px, py] = k.split(",").map(Number);
+    path.unshift({ x: px, y: py });
+    k = reach.get(k)?.from;
+  }
   return path;
 }
 
-// Bresenham line of sight; ruin walls block, forest does not (it gives cover).
+// Bresenham line of sight; ruin walls block, forest gives cover instead.
 export function hasLineOfSight(state, a, b) {
   let x = a.x, y = a.y;
   const dx = Math.abs(b.x - x), dy = Math.abs(b.y - y);
@@ -91,31 +98,54 @@ export function canAttackFrom(state, unit, from, target) {
   return d >= lo && d <= hi && hasLineOfSight(state, from, target);
 }
 
-// The forecast the player sees before committing — and the "why" behind it,
-// so a miss never feels arbitrary (judge criterion 3: feedback).
+// Support bond (v2): an ally standing beside the attacker steadies the blow.
+export function supportAlly(state, attacker) {
+  return alive(state, attacker.team).find(u =>
+    u !== attacker && manhattan(u, attacker) === 1) || null;
+}
+
+// Effective defence folds in Shield (Mend) and Guard stance, so the unit
+// card, the forecast and the actual roll always agree.
+export function effectiveDef(defender) {
+  return CLASSES[defender.cls].def
+    + (defender.shielded ? 4 : 0)
+    + (defender.guarding ? 3 : 0);
+}
+
+// The forecast shown before committing — with the "why" behind every number
+// so a miss never feels arbitrary, plus HP before→after for both sides.
 export function forecastAttack(state, attacker, defender, opts = {}) {
-  const a = CLASSES[attacker.cls], d = CLASSES[defender.cls];
+  const a = CLASSES[attacker.cls];
   const terr = TERRAIN[terrainAt(state.map, defender.x, defender.y)];
   const reasons = [];
   let hit = a.hit;
   if (terr.cover) { hit -= terr.cover; reasons.push(`${terr.name} cover −${terr.cover}% hit`); }
-  if (terrainAt(state.map, attacker.x, attacker.y) === "H") { hit += 10; reasons.push("high ground +10% hit"); }
-  let dmg = Math.max(1, a.atk + (attacker.atkBonus || 0) - d.def - (defender.shielded ? 4 : 0));
+  if (terrainAt(state.map, attacker.x, attacker.y) === "H") {
+    hit += 10; reasons.push("high ground +10% hit");
+  }
+  const ally = supportAlly(state, attacker);
+  if (ally) { hit += 10; reasons.push(`Support (${ally.name} beside you) +10% hit`); }
+  if (defender.guarding) reasons.push("Guarding −3 damage");
   if (defender.shielded) reasons.push("Shielded −4 damage");
-  // Backstab: skirmisher striking from the opposite side of the foe's facing.
+  let dmg = Math.max(1, a.atk + (attacker.atkBonus || 0) - effectiveDef(defender));
   let backstab = false;
   if (attacker.cls === "skirmisher" && defender.facing) {
     const dx = attacker.x - defender.x, dy = attacker.y - defender.y;
-    backstab = (dx === -defender.facing[0] && dy === 0) || (dy === -defender.facing[1] && dx === 0);
+    backstab = (dx === -defender.facing[0] && dy === 0)
+      || (dy === -defender.facing[1] && dx === 0);
     if (backstab) { dmg = Math.round(dmg * 1.6); reasons.push("BACKSTAB +60% damage"); }
   }
   if (opts.scale) dmg = Math.max(1, Math.round(dmg * opts.scale));
   hit = Math.max(5, Math.min(100, hit));
-  const counter = !opts.noCounter && defender.hp > dmg &&
-    canAttackFrom(state, defender, defender, attacker)
+  const counter = !opts.noCounter && defender.hp > dmg
+    && canAttackFrom(state, defender, defender, attacker)
     ? forecastAttack(state, defender, attacker, { noCounter: true }) : null;
-  return { dmg, hit, crit: a.crit, reasons, backstab, counter,
-           kills: dmg >= defender.hp, weapon: a.weapon };
+  return {
+    dmg, hit, crit: a.crit, critDmg: Math.round(dmg * 1.5), reasons,
+    backstab, counter, kills: dmg >= defender.hp, weapon: a.weapon,
+    defenderHpAfter: Math.max(0, defender.hp - dmg),
+    attackerHpAfter: counter ? Math.max(0, attacker.hp - counter.dmg) : attacker.hp,
+  };
 }
 
 export function rollAttack(state, attacker, defender, opts = {}) {
@@ -123,8 +153,34 @@ export function rollAttack(state, attacker, defender, opts = {}) {
   const roll = Math.floor(state.rng() * 100);
   if (roll >= f.hit) return { hit: false, dmg: 0, crit: false, forecast: f, roll };
   const crit = state.rng() * 100 < f.crit;
-  const dmg = crit ? Math.round(f.dmg * 1.5) : f.dmg;
+  const dmg = crit ? f.critDmg : f.dmg;
   defender.hp = Math.max(0, defender.hp - dmg);
-  defender.facing = [Math.sign(attacker.x - defender.x), Math.sign(attacker.y - defender.y)];
+  defender.facing = [Math.sign(attacker.x - defender.x),
+                     Math.sign(attacker.y - defender.y)];
   return { hit: true, dmg, crit, forecast: f, roll, killed: defender.hp <= 0 };
+}
+
+// Threat zone (v2, toggle T): every tile any living foe could strike next
+// enemy phase — its movement reach expanded by its weapon range, sight
+// checked from each firing tile. This is the "do not end your turn here"
+// map a real tactics player plans around.
+export function threatTiles(state) {
+  const danger = new Set();
+  for (const foe of alive(state, "enemy")) {
+    const reach = reachableTiles(state, foe);
+    const [lo, hi] = CLASSES[foe.cls].range;
+    for (const [k] of reach) {
+      const [fx, fy] = k.split(",").map(Number);
+      const hillBonus = terrainAt(state.map, fx, fy) === "H" && hi > 1 ? 1 : 0;
+      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+        const d = Math.abs(x - fx) + Math.abs(y - fy);
+        if (d < lo || d > hi + hillBonus) continue;
+        if (hasLineOfSight(state, { x: fx, y: fy }, { x, y })) danger.add(key(x, y));
+      }
+    }
+  }
+  return [...danger].map(k => {
+    const [x, y] = k.split(",").map(Number);
+    return { x, y };
+  });
 }
