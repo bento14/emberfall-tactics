@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emberfall Tactics — a turn-based tactics campaign</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔥</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,10 +14,11 @@
     <div id="objective-box">
       <div id="map-name">Map 1 · Ashen Ford</div>
       <div id="objective">Objective: rout the ember host</div>
+      <div id="objective-track"><div id="objective-bar"></div></div>
     </div>
     <div id="turn-box">
-      <div id="phase-banner">PLAYER PHASE</div>
-      <div id="turn-count">Turn 1 · Difficulty: Veteran</div>
+      <div id="phase-banner">⚔ PLAYER PHASE</div>
+      <div id="turn-count">Turn 1 · Veteran · Heroes 5/5 · Foes 6</div>
     </div>
   </header>
 
@@ -25,7 +27,10 @@
   <main id="stage">
     <section id="board-wrap">
       <canvas id="board" width="840" height="630"></canvas>
-      <div id="banner" class="hidden"><div id="banner-title">PLAYER PHASE</div><div id="banner-sub">Move, strike, hold the ford.</div></div>
+      <div id="banner" class="hidden">
+        <div id="banner-title">PLAYER PHASE</div>
+        <div id="banner-sub">Move, strike, hold the ford.</div>
+      </div>
       <div id="overlay" class="hidden"></div>
     </section>
 
@@ -33,14 +38,16 @@
       <div id="unit-card"></div>
       <div id="forecast" class="hidden"></div>
       <div id="actions"></div>
-      <div id="log-box"><div id="log-title">BATTLE LOG</div><div id="log"></div></div>
+      <div id="log-box"><div id="log-title">📜 BATTLE LOG</div><div id="log"></div></div>
       <div id="controls-row">
         <button id="btn-end" class="primary">End Turn ⏎</button>
-        <button id="btn-undo">Undo Move</button>
+        <button id="btn-threat" title="Toggle enemy threat zone (T)">Threat T</button>
+        <button id="btn-undo">Undo</button>
         <button id="btn-help">Help H</button>
         <button id="btn-sound">Sound: On</button>
       </div>
-      <div id="hint">Click a blue unit → blue tiles move · red tiles attack · Tab cycles units · Esc cancels</div>
+      <div id="hint">Click hero → cyan tiles move · red reticle attacks · Tab cycles ·
+        1 attack · 2 ability · 3 guard · T threat · E end turn · Esc cancels</div>
     </aside>
   </main>
 </div>
